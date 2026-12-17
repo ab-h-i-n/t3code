@@ -1,3 +1,5 @@
+import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import {
@@ -66,6 +68,15 @@ function writeHiddenStates(states: ReadonlyArray<string>) {
   } catch {
     // Storage can be full or forbidden; the filter then lasts until reload.
   }
+}
+
+/** What a linked thread is doing, for the row's progress line. */
+function threadProgress(shell: EnvironmentThreadShell): "working" | "settled" | "idle" {
+  if (isThreadWorking(shell)) return "working";
+  const settled =
+    shell.settledOverride === "settled" ||
+    (shell.settledAt !== null && shell.settledOverride !== "active");
+  return settled ? "settled" : "idle";
 }
 
 function issueKey(entry: IssueListEntry) {
@@ -285,7 +296,9 @@ export function LinearTodosCard({ environmentId }: { environmentId: EnvironmentI
         ) : (
           entries.map((entry) => {
             const rowKey = `${entry.scope}/${entry.key}`;
-            const linked = linkedThreadFor(entry) !== null;
+            const thread = linkedThreadFor(entry);
+            const linked = thread !== null;
+            const progress = thread ? threadProgress(thread) : null;
             return (
               <button
                 key={`${entry.projectId}:${rowKey}`}
@@ -298,9 +311,26 @@ export function LinearTodosCard({ environmentId }: { environmentId: EnvironmentI
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2">{entry.title}</span>
                   <span className="block truncate text-2xs text-muted-foreground">
-                    {entry.state.name}
-                    {linked ? " · " : ""}
-                    {linked ? <T>has thread</T> : null}
+                    <span
+                      className={
+                        /progress|started|doing/i.test(entry.state.name)
+                          ? "text-warning"
+                          : undefined
+                      }
+                    >
+                      {entry.state.name}
+                    </span>
+                    {progress ? " · " : ""}
+                    {progress === "working" ? (
+                      <span className="text-foreground">
+                        <LoaderIcon className="mr-1 inline size-2.5 animate-spin" aria-hidden />
+                        <T>Working</T>
+                      </span>
+                    ) : progress === "settled" ? (
+                      <T>Settled</T>
+                    ) : progress === "idle" ? (
+                      <T>Thread</T>
+                    ) : null}
                   </span>
                 </span>
                 {startingKey === rowKey ? (
