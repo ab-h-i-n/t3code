@@ -27,6 +27,7 @@ export function ThreadDetailsCard({
   handle,
   contentKey,
   onContextMenu,
+  below,
   children,
 }: {
   threadRef: ScopedThreadRef;
@@ -35,6 +36,8 @@ export function ThreadDetailsCard({
   /** Changes when the set of rendered items changes, so cached heights are measured again. */
   contentKey: string;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
+  /** A separate card stacked under this one, such as the Linear todos. */
+  below?: ReactNode;
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
   const gt = useGT();
@@ -123,10 +126,11 @@ export function ThreadDetailsCard({
     <div
       className={cn(
         "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
+        below != null && "min-h-0 shrink",
         mode === "popover" &&
           "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
-      style={placement ? { maxHeight: height } : undefined}
+      style={placement && below == null ? { maxHeight: height } : undefined}
       onContextMenu={onContextMenu}
       data-thread-details-card
     >
@@ -171,6 +175,7 @@ export function ThreadDetailsCard({
           // Skip the return transition to avoid overlapping the rising preview.
           className={cn(
             "absolute z-20",
+            below != null && "flex flex-col gap-2",
             topInset > 0 && "transition-[top] duration-150 ease-out motion-reduce:transition-none",
           )}
           style={{
@@ -183,6 +188,7 @@ export function ThreadDetailsCard({
           data-thread-details-panel="inline"
         >
           {card}
+          {below}
         </aside>
       ) : null}
       {/* Rendered in both modes: base-ui keeps a popup that unmounts mid-open
@@ -209,6 +215,7 @@ export function ThreadDetailsCard({
         {mode === "popover" ? (
           <div data-density={density} data-thread-details-panel="popover">
             {card}
+            {below != null ? <div className="mt-2">{below}</div> : null}
           </div>
         ) : null}
       </PopoverPopup>
